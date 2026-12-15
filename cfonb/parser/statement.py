@@ -40,10 +40,13 @@ class StatementReader(object):
                     index = 0
                     while True:
                         index += 1
-                        if not row.get('label_%s'%index):
-                            row['label_%s'%index] = new_row.label
+                        if not row.get('label_%s' % index):
+                            row['label_%s' % index] = new_row.label
                             break
                 else:
+                    # Conserve la devise du compte (ex: XPF) portée par la ligne 04
+                    if row.get('currency_code') and 'currency_code' in new_row:
+                        new_row.pop('currency_code')
                     row.update(new_row)
 
             elif line[0:2] == '07':

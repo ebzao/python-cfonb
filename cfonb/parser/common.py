@@ -338,28 +338,43 @@ class ParserREF(Parser):
     ]
  
 
-#Specific to bank transfers
+# Specific to bank transfers (foreign currency original amount - record 05 MMO)
 class ParserMMO(Parser):
     _code = 'MMO'
     _regex = [
         ('currency_code',               G_AN,   3),
-        ('nb_of_dec_amount',            G_N,    1),
+        ('nb_of_dec_amount',            G_N_,   1),
         ('equivalent_amount',           G_N_,  14),
         ('nb_of_dec_exchange_rate',     G_N_,   2),
         ('exchange_rate',               G_N_,  11),
-        ('_',                           G_AN_, 39)
+        ('_',                           G_ALL, 39)
     ]
 
     def _post(self, res):
         res = super(ParserMMO, self)._post(res)
-        res['equivalent_amount'] = float(res['equivalent_amount'])\
-                                        /float(res['nb_of_dec_amount'])
+
+        dec_amt = int(res['nb_of_dec_amount']) if res['nb_of_dec_amount'] else 0
+        res['nb_of_dec_amount'] = dec_amt
+
+        if res['equivalent_amount']:
+            res['equivalent_amount'] = (
+                decimal.Decimal(res['equivalent_amount']) / (decimal.Decimal(10) ** dec_amt)
+            )
+        else:
+            res['equivalent_amount'] = decimal.Decimal('0.00')
+
         if res['exchange_rate']:
-            res['exchange_rate']=  float(res['exchange_rate'])\
-                                        /float(res['nb_of_dec_exchange_rate'])
+            dec_rate = int(res['nb_of_dec_exchange_rate']) if res['nb_of_dec_exchange_rate'] else 0
+            res['exchange_rate'] = str(
+                decimal.Decimal(res['exchange_rate']) / (decimal.Decimal(10) ** dec_rate)
+            )
+        else:
+            res['exchange_rate'] = None
+
+        if res.get('_'):
+            res['_'] = res['_'][:32]
+
         return res
-
-
 
 class ParserCBE(Parser):
     _code = 'CBE'
